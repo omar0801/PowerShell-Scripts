@@ -25,10 +25,25 @@ if (Prompt-Action -ActionDescription "uninstall WSL and related features") {
 
     # Remove the WSL Linux kernel update package
     Write-Host "Removing WSL Linux kernel update package..." -ForegroundColor Yellow
-    $kernelPackage = Get-WmiObject -Query "SELECT * FROM Win32_Product WHERE Name LIKE 'Windows Subsystem for Linux Update%'"
-    if ($kernelPackage) {
-        $kernelPackage.Uninstall()
-        Write-Host "WSL Linux kernel update package removed." -ForegroundColor Green
+    # Look it up in the registry instead of Win32_Product, which is very slow and
+    # makes Windows run a consistency check (and possible repair) on every installed MSI.
+    $uninstallKeys = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    )
+    $kernelPackages = Get-ItemProperty -Path $uninstallKeys -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -like "Windows Subsystem for Linux Update*" }
+    if ($kernelPackages) {
+        foreach ($package in $kernelPackages) {
+            # For MSI installs the registry key name is the product code, e.g. {XXXXXXXX-...}
+            $productCode = $package.PSChildName
+            if ($productCode -match '^\{[0-9A-Fa-f-]+\}$') {
+                Start-Process -FilePath "msiexec.exe" -ArgumentList "/x $productCode /qn /norestart" -Wait
+                Write-Host "WSL Linux kernel update package removed." -ForegroundColor Green
+            } else {
+                Write-Host "Found '$($package.DisplayName)' but couldn't remove it automatically. Remove it from Installed Apps." -ForegroundColor Yellow
+            }
+        }
     } else {
         Write-Host "No WSL Linux kernel update package found." -ForegroundColor Cyan
     }
