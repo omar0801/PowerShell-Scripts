@@ -427,7 +427,7 @@ function Show-TroubleshootingMenu {
     Write-Host "[5] Uninstall Chocolatey (" -ForegroundColor Green -NoNewline
     Write-Host "Warning: Removes all Chocolatey-installed apps" -ForegroundColor Red -NoNewline
     Write-Host ")" -ForegroundColor Green
-    Write-Host "[6] USB Latency Analyzer" -ForegroundColor Blue
+    Write-Host "[6] CPU Direct (USB Latency Analyzer)" -ForegroundColor Blue
     Write-Host "[0] Go Back" -ForegroundColor Red
     Write-Host "==============================================" -ForegroundColor Green
 }
@@ -497,8 +497,36 @@ function Uninstall-Chocolatey {
 }
 
 function Analyze-USBLatency {
-    Write-Host "Running USB Latency Analyzer..." -ForegroundColor Cyan
-    irm "https://tools.mariusheier.com/cpudirect.ps1" | iex
+    $url = "https://tools.mariusheier.com/cpudirect.ps1"
+    Write-Host "CPU Direct (USB Latency Analyzer) is a third-party script, not part of this repository." -ForegroundColor Yellow
+    Write-Host "It will be downloaded from $url and run as Administrator." -ForegroundColor Yellow
+    if (-not (Confirm-Action "Do you want to download and run CPU Direct?")) {
+        Write-Host "Operation canceled." -ForegroundColor Yellow
+        Pause
+        return
+    }
+
+    Write-Host "Downloading CPU Direct..." -ForegroundColor Cyan
+    try {
+        $script = Invoke-RestMethod -Uri $url -UseBasicParsing -ErrorAction Stop
+    } catch {
+        Write-Host "Could not download CPU Direct: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Check your internet connection, or try again later in case the site is down." -ForegroundColor Yellow
+        Pause
+        return
+    }
+    if ([string]::IsNullOrWhiteSpace($script)) {
+        Write-Host "CPU Direct download was empty, so nothing was run." -ForegroundColor Red
+        Pause
+        return
+    }
+
+    Write-Host "Running CPU Direct..." -ForegroundColor Cyan
+    try {
+        Invoke-Expression $script
+    } catch {
+        Write-Host "CPU Direct stopped with an error: $($_.Exception.Message)" -ForegroundColor Red
+    }
     Pause
 }
 # Troubleshooting Menu Logic
