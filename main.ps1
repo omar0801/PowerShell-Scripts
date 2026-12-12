@@ -1,4 +1,70 @@
 # Main GUI Menu Script
+
+# ==========================================================
+# SECTION: Shared Helpers
+# ==========================================================
+# Returns $true if this PowerShell session is running as Administrator
+function Test-IsAdmin {
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# Asks a yes/no question; returns $true only for "yes" or "y"
+function Confirm-Action {
+    param ([string]$Message)
+    $response = Read-Host "$Message (yes/no)"
+    return $response -in @("yes", "y")
+}
+
+# Returns $true if the choco command is available in this session
+function Test-Chocolatey {
+    return [bool](Get-Command choco -ErrorAction SilentlyContinue)
+}
+
+function Install-Chocolatey {
+    Write-Host "Chocolatey is not installed. Installing Chocolatey..." -ForegroundColor Cyan
+    Set-ExecutionPolicy Bypass -Scope Process -Force
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+    Invoke-Expression ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+
+    # Make choco usable in this session without reopening PowerShell
+    $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
+    if ((Test-Path $chocoBin) -and (($env:Path -split ';') -notcontains $chocoBin)) {
+        $env:Path += ";$chocoBin"
+    }
+}
+
+# Installs a Chocolatey package, installing Chocolatey first if needed
+function Install-ChocoPackage {
+    param (
+        [Parameter(Mandatory)][string]$Package,
+        [string]$DisplayName = $Package
+    )
+
+    Write-Host "Installing $DisplayName..." -ForegroundColor Cyan
+    if (-not (Test-Chocolatey)) {
+        Install-Chocolatey
+        if (-not (Test-Chocolatey)) {
+            Write-Host "Chocolatey could not be installed, so $DisplayName was not installed." -ForegroundColor Red
+            return
+        }
+    }
+
+    choco install $Package -y
+    # 0 = success; 1641 and 3010 = success, but a restart is needed
+    if ($LASTEXITCODE -in @(0, 1641, 3010)) {
+        Write-Host "$DisplayName installation complete." -ForegroundColor Green
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "A restart is needed to finish installing $DisplayName." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "Failed to install $DisplayName (choco exit code $LASTEXITCODE)." -ForegroundColor Red
+    }
+}
+
+# ==========================================================
+# SECTION: Main Menu
+# ==========================================================
 function Show-Menu {
     cls
     Write-Host "==============================================" -ForegroundColor Green
@@ -159,18 +225,15 @@ function Run-DevelopmentTools {
                 Pause
             }
             3 {
-                Write-Host "Installing Vscode..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/vscode.ps1" | iex
+                Install-ChocoPackage -Package "vscode.install" -DisplayName "VSCode"
                 Pause
             }
             4 {
-                Write-Host "Installing Make..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/make.ps1" | iex
+                Install-ChocoPackage -Package "make" -DisplayName "Make"
                 Pause
             }
             5 {
-                Write-Host "Installing Tree..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/tree.ps1" | iex
+                Install-ChocoPackage -Package "tree" -DisplayName "Tree"
                 Pause
             }
             0 {
@@ -211,33 +274,27 @@ function Run-SystemMonitoring {
         $selection = Read-Host "Please select an option"
         switch ($selection) {
             1 {
-                Write-Host "Installing NZXT CAM..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/nzxt.ps1" | iex
+                Install-ChocoPackage -Package "nzxt" -DisplayName "NZXT CAM"
                 Pause
             }
             2 {
-                Write-Host "Installing HWiNFO..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/hwinfo.ps1" | iex
+                Install-ChocoPackage -Package "hwinfo.install" -DisplayName "HWiNFO"
                 Pause
             }
             3 {
-                Write-Host "Installing CPU-Z..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/cpu-z.ps1" | iex
+                Install-ChocoPackage -Package "cpu-z.install" -DisplayName "CPU-Z"
                 Pause
             }
             4 {
-                Write-Host "Installing GPU-Z..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/gpu-z.ps1" | iex
+                Install-ChocoPackage -Package "gpu-z" -DisplayName "GPU-Z"
                 Pause
             }
             5 {
-                Write-Host "Installing Core Temp..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/coretemp.ps1" | iex
+                Install-ChocoPackage -Package "coretemp" -DisplayName "Core Temp"
                 Pause
             }
             6 {
-                Write-Host "Installing CrystalDiskInfo Temp..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/crystaldiskinfo.ps1" | iex
+                Install-ChocoPackage -Package "crystaldiskinfo" -DisplayName "CrystalDiskInfo"
                 Pause
             }
             0 {
@@ -276,23 +333,19 @@ function Run-CommunicationGaming {
         $selection = Read-Host "Please select an option"
         switch ($selection) {
             1 {
-                Write-Host "Installing Discord..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/discord.ps1" | iex
+                Install-ChocoPackage -Package "discord.install" -DisplayName "Discord"
                 Pause
             }
             2 {
-                Write-Host "Installing Steam..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/steam.ps1" | iex
+                Install-ChocoPackage -Package "steam" -DisplayName "Steam"
                 Pause
             }
             3 {
-                Write-Host "Installing Valorant..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/valorant.ps1" | iex
+                Install-ChocoPackage -Package "valorant" -DisplayName "Valorant"
                 Pause
             }
             4 {
-                Write-Host "Installing League of Legends..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/leagueoflegends.ps1" | iex
+                Install-ChocoPackage -Package "leagueoflegends" -DisplayName "League of Legends"
                 Pause
             }
             0 {
@@ -331,23 +384,19 @@ function Run-Benchmarking {
         $selection = Read-Host "Please select an option"
         switch ($selection) {
             1 {
-                Write-Host "Installing Cinebench..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/cinebench.ps1" | iex
+                Install-ChocoPackage -Package "cinebench" -DisplayName "Cinebench"
                 Pause
             }
             2 {
-                Write-Host "Installing Occt..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/occt.ps1" | iex
+                Install-ChocoPackage -Package "occt" -DisplayName "OCCT"
                 Pause
             }
             3 {
-                Write-Host "Installing Heaven Benchmark..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/heavenbenchmark.ps1" | iex
+                Install-ChocoPackage -Package "heaven-benchmark" -DisplayName "Heaven Benchmark"
                 Pause
             }
             4 {
-                Write-Host "Installing Heaven CrystalDiskMark..."
-                irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/choco-installs/crystaldiskmark.ps1" | iex
+                Install-ChocoPackage -Package "crystaldiskmark" -DisplayName "CrystalDiskMark"
                 Pause
             }
             0 {
@@ -386,17 +435,30 @@ function Show-TroubleshootingMenu {
 
 # Functions for Troubleshooting Options
 function Reset-Network {
-    Write-Host "Resetting Network Configuration..." -ForegroundColor Cyan
-    netsh winsock reset
-    netsh int ip reset
-    Write-Host "Network Configuration Reset Complete. Please restart your system if necessary." -ForegroundColor Green
+    Write-Host "WARNING: This resets Winsock and all TCP/IP settings." -ForegroundColor Red
+    Write-Host "Static IPs, custom DNS servers and other network settings will be lost, and a restart is needed." -ForegroundColor Yellow
+    if (Confirm-Action "Are you sure you want to reset the network configuration?") {
+        Write-Host "Resetting Network Configuration..." -ForegroundColor Cyan
+        netsh winsock reset
+        netsh int ip reset
+        Write-Host "Network Configuration Reset Complete. Please restart your system to apply it." -ForegroundColor Green
+    } else {
+        Write-Host "Operation canceled." -ForegroundColor Yellow
+    }
     Pause
 }
 
 function Check-DiskHealth {
-    Write-Host "Running Disk Health Check..." -ForegroundColor Cyan
-    chkdsk C: /f /r
-    Write-Host "Disk Health Check initiated. It may require a system reboot to complete." -ForegroundColor Green
+    Write-Host "WARNING: This runs 'chkdsk C: /f /r'." -ForegroundColor Red
+    Write-Host "Because C: is in use, the scan is scheduled for the next restart and can take several hours," -ForegroundColor Yellow
+    Write-Host "during which the PC can't be used. Answer Y when chkdsk asks to schedule the scan." -ForegroundColor Yellow
+    if (Confirm-Action "Do you want to schedule a full disk check?") {
+        Write-Host "Running Disk Health Check..." -ForegroundColor Cyan
+        chkdsk C: /f /r
+        Write-Host "If you answered Y, the disk check will run the next time you restart." -ForegroundColor Green
+    } else {
+        Write-Host "Operation canceled." -ForegroundColor Yellow
+    }
     Pause
 }
 
@@ -409,14 +471,22 @@ function Repair-SystemFiles {
 
 function Clean-TempFiles {
     Write-Host "Cleaning Temporary Files..." -ForegroundColor Cyan
-    Remove-Item -Path "$env:TEMP\*" -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host "Temporary Files Cleaned Successfully." -ForegroundColor Green
+    # Your user's temp folder and the Windows temp folder.
+    # Files that are in use are skipped (ErrorAction SilentlyContinue).
+    $tempFolders = @($env:TEMP, (Join-Path $env:SystemRoot "Temp"))
+    foreach ($folder in $tempFolders) {
+        if (Test-Path $folder) {
+            Write-Host "Cleaning $folder..."
+            Remove-Item -Path (Join-Path $folder "*") -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Host "Temporary Files Cleaned Successfully (files in use were skipped)." -ForegroundColor Green
     Pause
 }
+
 function Uninstall-Chocolatey {
     Write-Host "WARNING: This will uninstall Chocolatey and all apps installed through it." -ForegroundColor Red
-    $confirmation = Read-Host "Are you sure you want to proceed? (yes/no)"
-    if ($confirmation -eq "yes") {
+    if (Confirm-Action "Are you sure you want to proceed?") {
         Write-Host "Uninstalling Chocolatey..." -ForegroundColor Cyan
         irm "https://raw.githubusercontent.com/omar0801/PowerShell-Scripts/refs/heads/main/src/troubleshooting/UninstallChoco.ps1" | iex
         Write-Host "Chocolatey has been uninstalled." -ForegroundColor Green
@@ -479,29 +549,40 @@ function Run-WindowsConfigurations {
 # ==========================================================
 # SECTION: Main Menu Logic
 # ==========================================================
-do {
-    Show-Menu
-    $selection = Read-Host "Please select an option"
-    switch ($selection) {
-        1 {
-            Run-PackageManagement
+function Start-MainMenu {
+    do {
+        Show-Menu
+        $selection = Read-Host "Please select an option"
+        switch ($selection) {
+            1 {
+                Run-PackageManagement
+            }
+            2 {
+                Run-WSLConfiguration
+            }
+            3 {
+                Run-WindowsConfigurations
+            }
+            4 {
+                Run-Troubleshooting
+            }
+            0 {
+                Write-Host "Exiting... Goodbye!" -ForegroundColor Red
+                break
+            }
+            default {
+                Write-Host "Invalid selection, please try again." -ForegroundColor Red
+                Pause
+            }
         }
-        2 {
-            Run-WSLConfiguration
-        }
-        3 {
-            Run-WindowsConfigurations
-        }
-        4 {
-            Run-Troubleshooting
-        }
-        0 {
-            Write-Host "Exiting... Goodbye!" -ForegroundColor Red
-            break
-        }
-        default {
-            Write-Host "Invalid selection, please try again." -ForegroundColor Red
-            Pause
-        }
-    }
-} while ($selection -ne 0)
+    } while ($selection -ne 0)
+}
+
+# Most options need admin rights, so stop early with a clear message if they're missing.
+# (#Requires -RunAsAdministrator doesn't work when the script is run with irm | iex.)
+if (Test-IsAdmin) {
+    Start-MainMenu
+} else {
+    Write-Host "This script must be run as Administrator." -ForegroundColor Red
+    Write-Host "Right-click PowerShell, choose 'Run as administrator', then run the command again." -ForegroundColor Yellow
+}
